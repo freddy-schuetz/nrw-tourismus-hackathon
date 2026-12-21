@@ -19,6 +19,7 @@ Eine fertige Grundlage, um mit **Claude Code + n8n-mcp** Automatisierungs-Workfl
   3. `gh api repos/<owner>/<name>/keys -f title=buildbar-deploy -f key='<public_key>' -F read_only=true` (Public Key als read-only Deploy-Key ans private Repo).
   4. `curl -s -X POST https://deploy.buildbar.de/publish -d deployId=<…> -d base_dir=/frontend-starter -d password=<EVENT-PASSWORT> --data-urlencode env=$'NEXT_PUBLIC_N8N_BASE=…\nNEXT_PUBLIC_SUPABASE_URL=…'` → liefert die URL `https://app-xxxx.buildbar.de`. **Erster Build dauert einige Minuten.**
   - ⚠️ **NIE Secrets committen** — nur `NEXT_PUBLIC_*` im Code, alle Keys (Supabase-Anon, n8n-Webhook usw.) **nur** als `env` beim `/publish`. Kein Vercel, kein Fremd-Account. Das Event-Passwort nennt die Moderation (auch im Zugangsbereich auf `buildbar.de/nrw`).
+  - ⚠️ **Offener KI-Proxy im Frontend-Starter:** `frontend-starter/app/api/chat/route.ts` leitet Chat-Nachrichten **ohne Login** an Anthropic weiter. Er ist deshalb standardmäßig **aus** und läuft nur mit `CHAT_ENABLED=true`, lokal ist das in Ordnung. Beim Veröffentlichen ohne Schutz (Login, Zugangscode) **weder `ANTHROPIC_API_KEY` noch `CHAT_ENABLED=true`** in `env`, sonst kann **jede Person, die die Adresse kennt**, den Schlüssel über die App nutzen. KI-Funktionen lieber über einen n8n-Workflow laufen lassen. Weise die Person darauf hin, bevor du veröffentlichst.
 
 ## Workflow-Erstellung: Standard-Prozess
 Diesen Ablauf führst du **automatisch** durch (Schritte 6–9 + 11 ohne Extra-Aufforderung):

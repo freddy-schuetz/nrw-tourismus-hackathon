@@ -68,7 +68,7 @@ export default {
 
 Deps: `ai@^6`, `@ai-sdk/anthropic@^3`, `@ai-sdk/react@^3`. Env: `ANTHROPIC_API_KEY` + `CHAT_ENABLED`.
 
-⚠️ **Offener KI-Proxy:** Ein Route Handler wie unten hat **keinen Login**. Veröffentlicht mit echtem Key kann jede Person, die die Adresse kennt, auf Kosten des Keys chatten. Deshalb nur mit Schutz (Login, Zugangscode) öffentlich betreiben, einen Schalter wie `CHAT_ENABLED` vorsehen und Anfragegröße sowie `maxOutputTokens` begrenzen (siehe `frontend-starter/app/api/chat/route.ts`). Den Gruppen-Key nie ungeschützt veröffentlichen.
+⚠️ **Offener KI-Proxy:** Ein Route Handler wie unten hat **keinen Login**. Veröffentlicht mit echtem Key kann jede Person, die die Adresse kennt, auf Kosten des Keys chatten. Deshalb nur mit Schutz (Login, Zugangscode) öffentlich betreiben, einen Schalter wie `CHAT_ENABLED` vorsehen, Anfragegröße sowie `maxOutputTokens` begrenzen und nur Text-Teile von `user` und `assistant` ans Modell geben (siehe `frontend-starter/app/api/chat/route.ts`). Sonst kann der Browser Dateien von beliebigen Adressen (teils lädt sie der eigene Server) oder eigene `system`-Nachrichten unterschieben. Den Gruppen-Key nie ungeschützt veröffentlichen.
 
 `lib/ai/model.ts` — eine Stelle für Provider + Modell:
 ```ts
@@ -84,9 +84,14 @@ import { getModel } from "@/lib/ai/model";
 export async function POST(req: Request) {
   if (process.env.CHAT_ENABLED !== "true") return new Response("aus", { status: 403 });
   const { messages }: { messages: UIMessage[] } = await req.json();
+  // Nur Text von user und assistant ans Modell: keine Dateien, keine system-Nachrichten aus dem Browser
+  const nurText = messages
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .map((m) => ({ ...m, parts: m.parts.filter((p) => p.type === "text") }))
+    .filter((m) => m.parts.length > 0);
   const result = streamText({
     model: getModel(),
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(nurText),
     maxOutputTokens: 1024,
   });
   return result.toUIMessageStreamResponse();
@@ -124,7 +129,7 @@ Der `frontend-starter` schaltet den Bildoptimierer von Next.js (`/_next/image`) 
 Grund: Der Optimierer holt Bilder über den eigenen Server nach und folgt dabei auch Rewrites wie dem `/api`-Proxy aus Muster B. Eine Anfrage an `/_next/image?url=/api/...` erreicht so das Backend, an Regeln eines vorgeschalteten Webservers vorbei. Außerdem war der Optimierer in Next.js schon mehrfach Ort von Sicherheitslücken.
 
 - Bilder gleich in passender Größe nach `public/` legen (WebP oder JPEG, selten breiter als 1600 px).
-- Einschalten nur, wenn eine App viele große eigene Bilder zeigt und die Ladezeit wirklich zählt: `IMAGE_OPTIMIZER_ENABLED=true` beim Bauen **und** beim Start setzen (lokal in `.env.local`, veröffentlicht als Umgebungsvariable der App), dann neu bauen bzw. neu veröffentlichen. Fehlt der Wert beim Start, zeigen die Seiten kaputte Bilder; fehlt er nur beim Bauen, nutzen die Seiten den Optimierer nicht, erreichbar ist er trotzdem.
+- Einschalten nur, wenn eine App viele große eigene Bilder zeigt und die Ladezeit wirklich zählt: `IMAGE_OPTIMIZER_ENABLED=true` beim Bauen **und** beim Start setzen (lokal in `.env.local`, dann neu bauen). Veröffentlicht gilt ein Wert aus `env` für Bauen und Start, übernommen wird `env` aber nur beim **ersten** Veröffentlichen. Ist die App schon veröffentlicht, trägt die Moderation den Wert nach, danach neu veröffentlichen. Fehlt der Wert beim Start, zeigen die Seiten kaputte Bilder; fehlt er nur beim Bauen, nutzen die Seiten den Optimierer nicht, erreichbar ist er trotzdem.
 - Eingeschaltet: keine Rewrites auf `/api` (Muster B) in derselben App, Bilder fremder Server nur über eine enge `images.remotePatterns`-Liste.
 - Die `images`-Zeile beim Umbau von `next.config.mjs` stehen lassen.
 
